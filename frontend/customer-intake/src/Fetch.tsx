@@ -25,6 +25,6 @@ export const fetchTotals = async (serviceType: string, addonsList: string[], car
 };
 
 export const confirmPayment = async ( paymentID : string ) => {
-    const confirmationResponse = await axios.get(`http://localhost:3000/survey/confirm-booking?paymentID=${paymentID}`);
+    const confirmationResponse = await axios.get(`http://localhost:3000/survey/booking-confirmation?paymentID=${paymentID}`);
     return confirmationResponse.data;
 }

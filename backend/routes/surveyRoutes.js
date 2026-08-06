@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
 
-const supabase = require("../config/supabaseClient")
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY)
+const supabase = require("../config/supabaseClient");
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 
 // sends back all of the availible options of locations and services it offers
 router.get('/options', async (req, res) => {
@@ -197,7 +197,7 @@ router.post('/booking', async (req, res) => {
     }
 })
 
-router.get('/confirm-booking', async (req, res) => {
+router.get('/booking-confirmation', async (req, res) => {
     try {
         const { paymentID } = req.query;
         if(!paymentID) {
@@ -219,6 +219,87 @@ router.get('/confirm-booking', async (req, res) => {
         }
 
     } catch(err) {
+        return res.status(500).json({error: err.message});
+    }
+})
+
+router.post('/waitlist-entry', async (req, res) => {
+    /*const turnstileToken = req.headers['turnstile-token'];
+    const turnstileResult = await validateTurnstile(turnstileToken);
+    if(!turnstileResult.success) {
+        return res.status(403).json({error: 'booking request not authorized'});
+    }*/
+
+    const {
+        location,
+        arriveTime,
+        leaveTime,
+        
+        firstName,
+        lastName,
+        email,
+        phoneNumber,
+
+        carType,
+        carMake,
+        carModel,
+        carYear,
+        licensePlateNumber,
+
+        service,
+        addons,
+    } = req.body;
+
+    try {
+        // customer ID:
+        const customerContact = await query(
+            supabase
+                .from('customer_contact')
+                .insert({
+                    first_name: firstName,
+                    last_name: lastName,
+                    email: email,
+                    phone_number: phoneNumber,
+                })
+                .select('customer_id')
+                .maybeSingle()
+        );
+        
+        const customer_id = customerContact.customer_id;
+        console.log(customer_id);
+
+        await checkLocationValidity(location);
+
+        const matchingLocation = await query(
+            supabase
+                .from('location')
+                .select('location_id')
+                .eq('location_name', location)
+                .maybeSingle()
+        )
+        if(!matchingLocation) {
+            return res.status(400).json({error: "location couldn't be found"})
+        }
+
+        location_id = matchingLocation.location_id;
+        console.log(location_id);
+        
+        const waitlistRequest = await query(
+            supabase.
+                from('waitlist_info')
+                .insert({
+                    customer_id,
+                    location_id,
+                })
+                .select('waitlist_id')
+                .maybeSingle()
+        )
+        if(!waitlistRequest) {
+            return res.status(400).json({error: "waitlist request couldn't be made"})
+        }
+
+        return res.status(200).json(waitlistRequest.waitlist_id)
+    } catch (err) {
         return res.status(500).json({error: err.message});
     }
 })
@@ -305,12 +386,12 @@ const checkAvaibility = async (location, arriveTime, leaveTime, totalDuration) =
  */
 const checkLocationValidity = async (locationName) => {
     const locationRow = await query(
-            supabase
-                .from('location')
-                .select('location_id')
-                .eq('location_name', locationName)
-                .maybeSingle()
-        );
+        supabase
+            .from('location')
+            .select('location_id')
+            .eq('location_name', locationName)
+            .maybeSingle()
+    );
     if(!locationRow) throw new Error(`Location "${locationName}" does not exist.`);
     const locationID = locationRow.location_id;
 
@@ -331,11 +412,6 @@ const checkLocationValidity = async (locationName) => {
 
     return { detailDayID : detailDayRow.detail_day_id, timeStart: detailDayRow.time_start, timeEnd: detailDayRow.time_end, date: detailDayRow.date };
 }
-
-router.get('/location-request', async (req,res) => {
-    const data = await checkLocationValidity('Miami');
-    res.status(200).json(data);
-});
 
 const saveBookingIfNeeded = async (bookingFields) => {
     const existing = await query(
@@ -535,7 +611,6 @@ const validateTurnstile = async (token) => {
 		return { success: false, "error-codes": ["internal-error"] };
 	}
 }
-
 
 const query = async ( promise ) => {
     const { data, error } = await promise;

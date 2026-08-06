@@ -1,9 +1,6 @@
-import { useNavigate } from 'react-router';
 import { formTitleStyle, formDescriptionStyle, buttonStyle, formBoxStyle } from '../style';
 
 export const ErrorPage = ( props : {message : string }) => {
-    const useNav = useNavigate();
-
     return (
         <div className={formBoxStyle}>
             <div className="flex justify-center p-5">
@@ -16,7 +13,6 @@ export const ErrorPage = ( props : {message : string }) => {
                 Please try again...
             </h2>
             <button className={buttonStyle} onClick={() => {
-                useNav('/');
                 window.location.reload();
             }}>Reload webpage</button>
         </div>

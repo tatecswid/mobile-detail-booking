@@ -17,7 +17,6 @@ import { WaitlistPage } from "./intake-pages/WaitlistPage";
 import { AfterPaymentPage } from "./intermediate-pages/AfterPaymentPage";
 
 /* TODO: 
-    - ADD ERROR HANDLING for when the webhook isn't actually successful
     - FINISH the scheduling conflict waitlist addition
 */
 
@@ -39,7 +38,10 @@ export const Survey = () => {
     const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
     const appearance = { theme: 'stripe' } as const;
     const loader = 'auto';
+
+    const turnstileToken = useRef<string>('');
     
+    // form details to keep track of
     type FormInformation = {
         location: string;
         arriveTime: string;
@@ -97,6 +99,7 @@ export const Survey = () => {
         totalDuration: 0,
     })
 
+    // queries
     const queryClient = useQueryClient();
 
     const surveyOptionsQuery = useQuery<SurveyOptions>({
@@ -145,8 +148,45 @@ export const Survey = () => {
     }
 
     const addToWaitlist = async () => {
-        axios.get('')
+        try {
+            setManualIsLoading(true);
+            const res = await axios.post('http://localhost:3000/survey/waitlist-entry', formInformation.current, {
+                headers: {
+                    "turnstile-token": turnstileToken.current,
+                }
+            });
+
+            console.log(res.data);
+        } catch(error) {
+            setError(true);
+            setErrorMessage("Unable to add to the waitlist");
+        } finally {
+            setManualIsLoading(false);
+        }
     }
+
+    const handleSubmit = async (givenToken : string) => {
+        turnstileToken.current = givenToken;
+
+        try {
+            setManualIsLoading(true);
+            const res = await axios.post(`http://localhost:3000/survey/booking`, formInformation.current, {
+                headers: {
+                    "turnstile-token": turnstileToken.current,
+                }
+            });
+            setClientSecret(res.data.clientSecret);
+        } catch(error: unknown) {
+            if(axios.isAxiosError(error) && error.response?.status === 403) {
+                setError(true);
+                setErrorMessage("Booking request not authorized");
+            } else if(axios.isAxiosError(error) && error.response?.status === 409) {
+                setScheduleConflict(true);
+            }
+        } finally {
+            setManualIsLoading(false);
+        }
+    };
 
     const handleLocationChange = (newLocation: string) => {
         setLocation(newLocation);
@@ -180,38 +220,6 @@ export const Survey = () => {
             setCurrentPage(currentPage+1);
     };
 
-    const handleSubmit = async (turnstileToken : string) => {
-        try {
-            setManualIsLoading(true);
-            const res = await axios.post(`http://localhost:3000/survey/booking`, formInformation.current, {
-                headers: {
-                    "turnstile-token": turnstileToken,
-                }
-            })
-            setClientSecret(res.data.clientSecret);
-        } catch(error: unknown) {
-            if(axios.isAxiosError(error) && error.response?.status === 403) {
-                setError(true);
-                setErrorMessage("Booking request not authorized");
-            } else if(axios.isAxiosError(error) && error.response?.status === 409) {
-                setScheduleConflict(true);
-            }
-        } finally {
-            setManualIsLoading(false);
-        }
-    };
-
-    if(clientSecret) {
-        return (
-            <Elements 
-                stripe={stripePromise}
-                options={{clientSecret, appearance, loader}} 
-                >
-                <CheckoutPage price={totalCost.current.totalPrice} />
-            </Elements>
-        )
-    }
-    
     const isLoading = surveyOptionsQuery.isLoading || /*locationTimesQuery.isLoading ||*/  manualIsLoading;
     const activeError = surveyOptionsQuery.isError && "Connection Failed" ||
                         hasError && errorMessage ||
@@ -251,7 +259,7 @@ export const Survey = () => {
         }} 
         />,
         <FifthPage handleBack={handleBack} handleSubmit={handleSubmit} price={totalCost.current.totalPrice} duration={totalCost.current.totalDuration}/>
-    ];
+    ]; 
 
     if(activeError) {        
         return (
@@ -262,6 +270,17 @@ export const Survey = () => {
     if(scheduleConflict) {
         return (
             <WaitlistPage handleWaitlistAddition={addToWaitlist}/>
+        )
+    }
+
+    if(clientSecret) {
+        return (
+            <Elements 
+                stripe={stripePromise}
+                options={{clientSecret, appearance, loader}}
+                >
+                <CheckoutPage price={totalCost.current.totalPrice} />
+            </Elements>
         )
     }
     
