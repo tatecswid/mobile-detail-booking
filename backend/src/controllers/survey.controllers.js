@@ -264,7 +264,7 @@ exports.addToWaitlist = async (req, res) => {
         const customer_id = customerContact.customer_id;
         console.log(customer_id);
 
-        await checkLocationValidity(location);
+        await availibilityServices.checkLocationValidity(location);
 
         const matchingLocation = await query(
             supabase
@@ -277,7 +277,7 @@ exports.addToWaitlist = async (req, res) => {
             return res.status(400).json({error: "location couldn't be found"})
         }
 
-        location_id = matchingLocation.location_id;
+        const location_id = matchingLocation.location_id;
         console.log(location_id);
         
         const waitlistRequest = await query(
@@ -294,7 +294,7 @@ exports.addToWaitlist = async (req, res) => {
             return res.status(400).json({error: "waitlist request couldn't be made"})
         }
 
-        return res.status(200).json(waitlistRequest.waitlist_id)
+        return res.status(201).json(waitlistRequest.waitlist_id)
     } catch (err) {
         return res.status(500).json({error: err.message});
     }
