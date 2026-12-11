@@ -1,4 +1,5 @@
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY)
+require("../config/dotenv");
+const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 let endpointSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
 const { saveBookingIfNeeded } = require('../services/booking.services');

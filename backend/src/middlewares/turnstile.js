@@ -1,3 +1,5 @@
+require("../config/dotenv");
+
 exports.validateTurnstile = async (req, res, next) => {
     try {
         const token = req.headers['turnstile-token'];
