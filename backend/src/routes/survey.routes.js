@@ -3,7 +3,7 @@ const router = express.Router();
 
 const { validateTurnstile } = require("../middlewares/turnstile");
 
-const surveyController = require("../controllers/stripe.controllers");
+const surveyController = require("../controllers/survey.controllers");
 
 // sends back all of the availible options of locations and services it offers
 router.get('/options', surveyController.getOptions);
